@@ -1,0 +1,29 @@
+# Quotation maker
+
+Make GST quotations, then follow each one from Quoted to Delivered.
+
+- **Quotations:** every quotation with search, stage filters and totals. Click one for its details, PDF, WhatsApp message and history.
+- **Process:** a board with one column per stage. Drag a card or press its button to move it. Dispatch asks for transporter, vehicle and LR number; delivery asks who received it.
+- **Price list** and **Settings:** items, business details, logo, terms and the stages in between.
+
+## Run it
+
+    npm install
+    npm run dev
+
+Without the two Supabase values below, it runs in test mode and keeps data in the browser.
+
+## Connect Supabase
+
+1. Run `sql/setup.sql` once in the SQL Editor. All names start with `qm_`.
+2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then build again.
+3. To add a login: create the user in Authentication > Users, then run
+
+       insert into qm_users(user_id, email, role)
+       select id, email, 'staff' from auth.users where email = 'name@example.com';
+
+`owner` can do everything. `staff` can make, edit and move quotations, but cannot delete them or change the price list and settings.
+
+## Deploy on Render
+
+Static site, build command `npm install; npm run build`, publish folder `dist`.
