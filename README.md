@@ -16,7 +16,7 @@ Without the two Supabase values below, it runs in test mode and keeps data in th
 
 ## Connect Supabase
 
-1. Run `sql/setup.sql` once in the SQL Editor. All names start with `qm_`.
+1. Run `sql/setup.sql` once in the SQL Editor. All names start with `qm_`. Then run `sql/photos.sql` once for product photos.
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then build again.
 3. To add a login: create the user in Authentication > Users, then run
 

@@ -1,6 +1,7 @@
 /* Scan product QR codes with the camera. The camera stays open so several products can be added in one go. */
 import { $, esc, uid, num, options, toast, busy } from './util.js';
 import { S, isOwner, putDocs } from './store.js';
+import { tile, pick } from './photo.js';
 import { UNITS, RATES } from './calc.js';
 
 const norm = (s) => String(s ?? '').trim().toLowerCase();
@@ -33,12 +34,13 @@ export function scanProducts(onItem) {
 
   const unknown = (code) => {
     paused = true; const f = $('#s-new'); $('#s-man').hidden = true; $('.cam', d).hidden = true; f.hidden = false; msg('This code is not in your price list yet.');
-    f.innerHTML = `<p><b>${esc(code)}</b></p><label>Product name<input id="n-desc" required></label><div class="g2"><label>Rate ₹<input id="n-rate" type="number" min="0" step="any" inputmode="decimal" required></label><label>Unit<select id="n-unit">${options(UNITS, 'pcs')}</select></label><label>HSN/SAC<input id="n-hsn"></label><label>GST %<select id="n-gst">${options(RATES, 18)}</select></label></div>
+    f.innerHTML = `<div class="np"><span id="n-ph">${tile('', '')}</span><p><b>${esc(code)}</b><small>Tap the camera to add a photo</small></p></div><label>Product name<input id="n-desc" required></label><div class="g2"><label>Rate ₹<input id="n-rate" type="number" min="0" step="any" inputmode="decimal" required></label><label>Unit<select id="n-unit">${options(UNITS, 'pcs')}</select></label><label>HSN/SAC<input id="n-hsn"></label><label>GST %<select id="n-gst">${options(RATES, 18)}</select></label></div>
       ${isOwner() ? '<label class="check"><input type="checkbox" id="n-keep" checked>Remember in price list</label>' : ''}<div class="acts"><button type="button" id="n-no">Skip</button><button class="go" id="n-yes">Add to quotation</button></div>`;
+    let pic = ''; const shot = () => { $('#n-ph button').onclick = () => pick((id) => { pic = id; if ($('#n-ph')) { $('#n-ph').innerHTML = tile(id, ''); shot(); } }); }; shot();
     const back = () => { f.hidden = true; f.innerHTML = ''; $('#s-man').hidden = false; $('.cam', d).hidden = false; paused = false; seen = Date.now(); };
     $('#n-no').onclick = () => { back(); msg('Skipped. Scan the next product.'); };
     f.onsubmit = (e) => { e.preventDefault(); busy($('#n-yes'), async () => {
-      const i = { id: uid(), code, desc: $('#n-desc').value.trim(), hsn: $('#n-hsn').value.trim(), unit: $('#n-unit').value, rate: $('#n-rate').value, gst: $('#n-gst').value };
+      const i = { id: uid(), code, img: pic, desc: $('#n-desc').value.trim(), hsn: $('#n-hsn').value.trim(), unit: $('#n-unit').value, rate: $('#n-rate').value, gst: $('#n-gst').value };
       if (!i.desc || !num(i.rate)) return toast('Add the product name and rate.');
       if ($('#n-keep')?.checked) { await putDocs('item', [i]); S.items.push(i); }
       if (stop) return; back(); add(i);

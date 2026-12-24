@@ -2,6 +2,7 @@ import { $, esc, copy, num, money, rs, day, uid, options, toast, busy } from './
 import { calc, newQuote, newLine, nextNo, STATES, STATE_NAMES, UNITS, RATES, gstOk } from './calc.js';
 import { S, profile, saveQuote, load } from './store.js';
 import { sheet } from './paper.js';
+import { tile, editPhoto } from './photo.js';
 import { scanProducts } from './scan.js';
 
 const KEY = 'qm-draft';
@@ -41,7 +42,7 @@ export function editView(root, mode, id) {
   };
   const lines = () => {
     $('#lines').innerHTML = q.items.map((i, n) => { const g = (k, l, x = '') => `<label>${l}<input id="i${n}-${k}" data-i="${n}" data-f="${k}" value="${esc(i[k])}" ${x}></label>`;
-      return `<div class="it"><div class="r1">${g('desc', 'Item', 'list="dl-i"')}${g('hsn', 'HSN/SAC')}<button type="button" data-rm="${n}" aria-label="Remove item ${n + 1}">×</button></div><div class="r2">${g('qty', 'Qty', N)}<label>Unit<select id="i${n}-unit" data-i="${n}" data-f="unit">${options(UNITS.includes(i.unit) ? UNITS : [i.unit, ...UNITS], i.unit)}</select></label>${g('rate', 'Rate ₹', N)}${g('disc', 'Disc %', N + ' max="100"')}<label>GST %<select id="i${n}-gst" data-i="${n}" data-f="gst">${options(RATES, i.gst)}</select></label></div><p id="a${n}"></p></div>`; }).join('');
+      return `<div class="it"><div class="r1">${tile(i.img, `data-ph="${n}"`, i.desc || 'item')}${g('desc', 'Item', 'list="dl-i"')}${g('hsn', 'HSN/SAC')}<button type="button" data-rm="${n}" aria-label="Remove item ${n + 1}">×</button></div><div class="r2">${g('qty', 'Qty', N)}<label>Unit<select id="i${n}-unit" data-i="${n}" data-f="unit">${options(UNITS.includes(i.unit) ? UNITS : [i.unit, ...UNITS], i.unit)}</select></label>${g('rate', 'Rate ₹', N)}${g('disc', 'Disc %', N + ' max="100"')}<label>GST %<select id="i${n}-gst" data-i="${n}" data-f="gst">${options(RATES, i.gst)}</select></label></div><p id="a${n}"></p></div>`; }).join('');
   };
   lines(); draw();
 
@@ -57,16 +58,17 @@ export function editView(root, mode, id) {
       const n = +t.dataset.i, i = q.items[n]; i[t.dataset.f] = v;
       if (t.dataset.f === 'desc') i.code = I.get(v)?.code || '';
       if (t.dataset.f === 'desc' && I.has(v)) for (const x of ['hsn', 'unit', 'rate', 'gst']) { i[x] = I.get(v)[x] ?? ''; $(`#i${n}-${x}`).value = i[x]; }
+      if (t.dataset.f === 'desc' && I.has(v)) { i.img = I.get(v).img || ''; $(`[data-ph="${n}"]`).outerHTML = tile(i.img, `data-ph="${n}"`, v); }
     }
     draw();
   });
   $('#e-cust-gst').onchange = (e) => { e.target.value = q.cust.gst; if (!gstOk(q.cust.gst)) toast('That GSTIN does not look right. Please check it.'); };
-  $('#lines').onclick = (e) => { const n = e.target.dataset.rm; if (n == null) return; const [x] = q.items.splice(n, 1); if (!q.items.length) q.items.push(newLine()); lines(); draw(); toast('Item removed', 'Undo', () => { if (!$('#lines')) return; q.items.splice(n, 0, x); lines(); draw(); }); };
+  $('#lines').onclick = (e) => { const ph = e.target.closest('[data-ph]'); if (ph) { const i = q.items[ph.dataset.ph]; return editPhoto(i.img, (id) => { i.img = id; if ($('#lines')) { lines(); draw(); } }); } const n = e.target.dataset.rm; if (n == null) return; const [x] = q.items.splice(n, 1); if (!q.items.length) q.items.push(newLine()); lines(); draw(); toast('Item removed', 'Undo', () => { if (!$('#lines')) return; q.items.splice(n, 0, x); lines(); draw(); }); };
   $('#add').onclick = () => { q.items.push(newLine({ gst: q.items.at(-1).gst })); lines(); draw(); $(`#i${q.items.length - 1}-desc`).focus(); };
   $('#scan').onclick = () => scanProducts((p) => {
     let i = q.items.find((x) => x.code && x.code === p.code);
     if (i) i.qty = num(i.qty) + 1;
-    else { i = newLine({ code: p.code, desc: p.desc, hsn: p.hsn || '', unit: p.unit, rate: p.rate, gst: p.gst }); const e = q.items.findIndex((x) => !x.desc.trim() && !num(x.rate)); if (e < 0) q.items.push(i); else q.items[e] = i; }
+    else { i = newLine({ code: p.code, img: p.img || '', desc: p.desc, hsn: p.hsn || '', unit: p.unit, rate: p.rate, gst: p.gst }); const e = q.items.findIndex((x) => !x.desc.trim() && !num(x.rate)); if (e < 0) q.items.push(i); else q.items[e] = i; }
     I.set(p.desc, p); lines(); draw(); return i.qty;
   });
   if ($('#clear')) $('#clear').onclick = () => { const old = q; keep(null); editView(root, 'new'); toast('Form cleared', 'Undo', () => { if (location.hash !== '#/new') return; keep(old); editView(root, 'new'); }); };

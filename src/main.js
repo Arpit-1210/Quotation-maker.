@@ -4,6 +4,7 @@ import { $, esc, toast, busy } from './util.js';
 import { S, sb, session, signIn, signOut, load } from './store.js';
 import { listView, boardView, detailView } from './track.js';
 import { editView } from './editor.js';
+import { forgetPhotos } from './photo.js';
 import { itemsView, settingsView } from './setup.js';
 
 const root = $('#root');
@@ -16,7 +17,7 @@ function login(msg = '') {
 }
 function shell() {
   root.innerHTML = `<nav><a class="logo" href="#/quotes"><img src="/icon.svg" alt="" width="34" height="34"><b>Quotation maker</b></a>${NAV.map(([k, l, d]) => `<a data-v="${k}" href="#/${k}">${svg(d)}<span>${l}</span></a>`).join('')}<div class="me"><small>${esc(S.me.email)}</small>${sb ? '<button id="out">Sign out</button>' : ''}</div></nav><main id="view"></main>`;
-  if ($('#out')) $('#out').onclick = async () => { await signOut(); login(); };
+  if ($('#out')) $('#out').onclick = async () => { await forgetPhotos(); await signOut(); login(); };
 }
 function route() {
   if (!S.me || !$('#view')) return;
