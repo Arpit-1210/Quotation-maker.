@@ -32,7 +32,7 @@ export async function send(row, to, done) {
 }
 
 const hue = (s) => { if (s === LOST) return 'lost'; const a = boardStages(), i = a.indexOf(s); return i === 0 ? 's0' : s === DELIVERED ? 'done' : s === DISPATCHED ? 'out' : 'mid'; };
-const pill = (s) => `<span class="pill ${hue(s)}">${esc(s)}</span>`;
+export const pill = (s) => `<span class="pill ${hue(s)}">${esc(s)}</span>`;
 const progress = (s) => { const a = boardStages(), i = a.indexOf(s); return `<span class="dots" aria-hidden="true">${a.map((_, n) => `<i class="${s !== LOST && n <= i ? 'on' : ''}"></i>`).join('')}</span>`; };
 const expired = (r) => r.stage === FIRST && r.data.valid && r.data.valid < day();
 
