@@ -4,6 +4,7 @@ Make GST quotations, then follow each one from Quoted to Delivered.
 
 - **Quotations:** every quotation with search, stage filters and totals. Click one for its details, PDF, WhatsApp message and history.
 - **Process:** a board with one column per stage. Drag a card or press its button to move it. Dispatch asks for transporter, vehicle and LR number; delivery asks who received it.
+- **Scan QR** in a new quotation adds products by camera. The QR must hold the same text as the item's QR code in the price list. An unknown code asks for the name and rate once, then remembers it.
 - **Price list** and **Settings:** items, business details, logo, terms and the stages in between.
 
 ## Run it

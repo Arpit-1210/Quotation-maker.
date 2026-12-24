@@ -2,6 +2,7 @@ import { $, esc, copy, num, money, rs, day, uid, options, toast, busy } from './
 import { calc, newQuote, newLine, nextNo, STATES, STATE_NAMES, UNITS, RATES, gstOk } from './calc.js';
 import { S, profile, saveQuote, load } from './store.js';
 import { sheet } from './paper.js';
+import { scanProducts } from './scan.js';
 
 const KEY = 'qm-draft';
 const keep = (q) => { try { q ? localStorage.setItem(KEY, JSON.stringify(q)) : localStorage.removeItem(KEY); } catch { /* private mode */ } };
@@ -28,7 +29,7 @@ export function editView(root, mode, id) {
   <div class="edit"><form id="ef" autocomplete="off">
     <fieldset><legend>Customer</legend><div class="g2">${f('cust.name', 'Name', 'list="dl-c" required')}${f('cust.phone', 'WhatsApp number', 'inputmode="tel"')}<label class="w">Address<textarea data-k="cust.addr" id="e-cust-addr" rows="2">${esc(q.cust.addr)}</textarea></label>${f('cust.gst', 'GSTIN (optional)', 'maxlength="15"')}<label>State<select data-k="cust.state" id="e-cust-state"><option value="">Select state</option>${options(STATE_NAMES, q.cust.state)}</select></label></div></fieldset>
     <fieldset><legend>Quotation</legend><div class="g2"><label>From<select data-k="prof" id="e-prof">${S.profiles.map((p) => `<option value="${esc(p.id)}" ${p.id === profile(q.prof).id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>${f('no', 'Number', 'required')}${f('date', 'Date', 'type="date" required')}${f('valid', 'Valid until', 'type="date"')}${f('subject', 'Subject', 'placeholder="What this is for"', 'w')}</div></fieldset>
-    <fieldset><legend>Items</legend><label class="check"><input type="checkbox" data-k="gst" id="e-gst" ${q.gst ? 'checked' : ''}>Charge GST</label><div id="lines"></div><button type="button" id="add">Add item</button></fieldset>
+    <fieldset><legend>Items</legend><label class="check"><input type="checkbox" data-k="gst" id="e-gst" ${q.gst ? 'checked' : ''}>Charge GST</label><div id="lines"></div><div class="acts"><button type="button" id="add">Add item</button><button type="button" id="scan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13 13h3v3h-3zM14 8h2M8 14h2"/></svg>Scan QR</button></div></fieldset>
     <fieldset><legend>Charges and terms</legend><div class="g2"><label>Discount<span class="pair"><input data-k="disc" id="e-disc" ${N} value="${esc(q.disc)}"><select data-k="discType" id="e-dt" aria-label="Discount type"><option value="%">%</option><option value="r" ${q.discType === 'r' ? 'selected' : ''}>₹</option></select></span></label>${f('freight', 'Transport / fitting ₹', N)}<label>GST on transport %<select data-k="freightGst" id="e-fg">${options(RATES, q.freightGst)}</select></label>${f('adv', 'Advance to confirm %', N + ' max="100"')}<label class="w">Terms, one per line<textarea data-k="terms" id="e-terms" rows="4">${esc(q.terms)}</textarea></label></div></fieldset>
     <datalist id="dl-c">${dl(C)}</datalist><datalist id="dl-i">${dl(I)}</datalist>
     <div class="savebar"><strong id="tot"></strong><button type="button" id="peek">Preview</button><button class="go" id="save">Save quotation</button></div></form>
@@ -54,6 +55,7 @@ export function editView(root, mode, id) {
       if (k === 'cust.name' && C.has(v)) { q.cust = copy(C.get(v)); for (const x of ['phone', 'addr', 'gst', 'state']) $('#e-cust-' + x).value = q.cust[x] || ''; }
     } else if (t.dataset.i) {
       const n = +t.dataset.i, i = q.items[n]; i[t.dataset.f] = v;
+      if (t.dataset.f === 'desc') i.code = I.get(v)?.code || '';
       if (t.dataset.f === 'desc' && I.has(v)) for (const x of ['hsn', 'unit', 'rate', 'gst']) { i[x] = I.get(v)[x] ?? ''; $(`#i${n}-${x}`).value = i[x]; }
     }
     draw();
@@ -61,6 +63,12 @@ export function editView(root, mode, id) {
   $('#e-cust-gst').onchange = (e) => { e.target.value = q.cust.gst; if (!gstOk(q.cust.gst)) toast('That GSTIN does not look right. Please check it.'); };
   $('#lines').onclick = (e) => { const n = e.target.dataset.rm; if (n == null) return; const [x] = q.items.splice(n, 1); if (!q.items.length) q.items.push(newLine()); lines(); draw(); toast('Item removed', 'Undo', () => { if (!$('#lines')) return; q.items.splice(n, 0, x); lines(); draw(); }); };
   $('#add').onclick = () => { q.items.push(newLine({ gst: q.items.at(-1).gst })); lines(); draw(); $(`#i${q.items.length - 1}-desc`).focus(); };
+  $('#scan').onclick = () => scanProducts((p) => {
+    let i = q.items.find((x) => x.code && x.code === p.code);
+    if (i) i.qty = num(i.qty) + 1;
+    else { i = newLine({ code: p.code, desc: p.desc, hsn: p.hsn || '', unit: p.unit, rate: p.rate, gst: p.gst }); const e = q.items.findIndex((x) => !x.desc.trim() && !num(x.rate)); if (e < 0) q.items.push(i); else q.items[e] = i; }
+    I.set(p.desc, p); lines(); draw(); return i.qty;
+  });
   if ($('#clear')) $('#clear').onclick = () => { const old = q; keep(null); editView(root, 'new'); toast('Form cleared', 'Undo', () => { if (location.hash !== '#/new') return; keep(old); editView(root, 'new'); }); };
   $('#peek').onclick = () => $('#prev').scrollIntoView({ behavior: 'smooth' });
   $('#ef').onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); };
